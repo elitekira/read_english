@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Animated Speller + TTS</title>
+  <style>
+    /* --- 기존 스타일 동일 --- */
+    body { margin:0; font-family:sans-serif; display:grid; place-items:center; background:#0b1020; color:white;}
+    .app { width:min(800px,92vw); padding:20px; background:#12182b; border-radius:20px; }
+    .row { display:grid; grid-template-columns:1fr auto; gap:10px; }
+    input { padding:12px; border-radius:10px; border:1px solid #444; background:#0f1529; color:white; font-size:16px;}
+    button { padding:12px 16px; border-radius:10px; border:none; background:#5b6ef8; color:white; font-weight:bold; cursor:pointer; }
+    .stage { margin-top:20px; min-height:120px; display:grid; place-items:center; background:#0e1430; border-radius:16px; }
+    .letters { display:flex; gap:10px; }
+    .letter { font-size:60px; font-weight:bold; opacity:0; transform:translateY(20px); transition:.4s; }
+    .letter.show { opacity:1; transform:translateY(0); }
+    .word-final { margin-top:10px; font-size:24px; opacity:0; transition:.6s; }
+    .word-final.show { opacity:1; }
+    .chip { font-size:13px; color:#cbd6ff; background:#0b1130; border:1px solid #444; padding:4px 8px; border-radius:10px; margin:4px; display:inline-block; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h2>Animated Speller + TTS</h2>
+    <div class="row">
+      <input id="wordInput" type="text" placeholder="예: ANIMATED" />
+      <button id="goBtn">Animate & Speak</button>
+    </div>
+    <div class="stage">
+      <div id="letters" class="letters"></div>
+      <div id="chips"></div>
+      <div id="finalWord" class="word-final"></div>
+    </div>
+  </div>
+
+  <script>
+    const letterNamesKO = {
+      A: '에이', B: '비', C: '씨', D: '디', E: '이', F: '에프', G: '지', H: '에이치',
+      I: '아이', J: '제이', K: '케이', L: '엘', M: '엠', N: '엔', O: '오', P: '피',
+      Q: '큐', R: '아르', S: '에스', T: '티', U: '유', V: '브이', W: '더블유', X: '엑스',
+      Y: '와이', Z: '지'
+    };
+
+    let voices = [];
+    function loadVoices() {
+      return new Promise(res => {
+        const synth = window.speechSynthesis;
+        const id = setInterval(() => {
+          const v = synth.getVoices();
+          if (v.length) { voices = v; clearInterval(id); res(v); }
+        }, 200);
+      });
+    }
+    function getVoice(lang) {
+      return voices.find(v => v.lang.toLowerCase().startsWith(lang)) || null;
+    }
+    function speak(text, lang="en-US") {
+      return new Promise(resolve => {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = lang;
+        u.voice = getVoice(lang);
+        u.onend = resolve;
+        speechSynthesis.speak(u);
+      });
+    }
+
+    const lettersEl = document.getElementById("letters");
+    const chipsEl = document.getElementById("chips");
+    const finalWordEl = document.getElementById("finalWord");
+
+    async function animateAndSpeak(word) {
+      lettersEl.innerHTML = ""; chipsEl.innerHTML=""; finalWordEl.textContent=""; finalWordEl.classList.remove("show");
+      const upper = word.toUpperCase();
+      const letters = [...upper].filter(ch => /[A-Z]/.test(ch));
+
+      // 1) 철자 애니메이션 + 한국어 철자 읽기
+      for (let ch of letters) {
+        const span = document.createElement("span");
+        span.className="letter"; span.textContent=ch;
+        lettersEl.appendChild(span);
+        requestAnimationFrame(()=>span.classList.add("show"));
+        const chip = document.createElement("span"); chip.className="chip"; chip.textContent=letterNamesKO[ch]||ch;
+        chipsEl.appendChild(chip);
+        await speak(letterNamesKO[ch]||ch, "ko-KR");
+      }
+      // 2) 전체 단어 표시 + 영어로 읽기
+      finalWordEl.textContent = upper;
+      finalWordEl.classList.add("show");
+      await speak(word, "en-US");
+    }
+
+    document.getElementById("goBtn").onclick = () => animateAndSpeak(document.getElementById("wordInput").value);
+    document.getElementById("wordInput").addEventListener("keydown", e => { if(e.key==="Enter") animateAndSpeak(e.target.value); });
+
+    loadVoices();
+  </script>
+</body>
+</html>
